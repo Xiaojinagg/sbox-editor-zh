@@ -1,0 +1,12 @@
+# Local build output and editor state
+dist/
+.vs/
+.vscode/
+*.user
+*.log
+bin/
+obj/
+__pycache__/
+
+# Local temporary test projects
+_work/
