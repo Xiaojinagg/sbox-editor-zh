@@ -19,15 +19,23 @@ public static class EditorZhTranslator
 	private static readonly object Gate = new();
 	private static readonly HashSet<string> Missing = new( StringComparer.Ordinal );
 	private static Dictionary<string, string> _entries = new( StringComparer.Ordinal );
+	private static Dictionary<string, string> _reverseEntries = new( StringComparer.Ordinal );
 	private static bool _loadAttempted;
 	private static string _dictionaryPath;
+	private static int _enabled = 1;
 
 	public const string LanguageCode = "zh-CN";
 
+	public static bool IsEnabled => Volatile.Read( ref _enabled ) != 0;
 	public static int EntryCount => Volatile.Read( ref _entries ).Count;
 
 	/// <summary>Where zh-cn.json was looked for (also used in diagnostics).</summary>
 	public static string DictionaryPath => _dictionaryPath;
+
+	public static void SetEnabled( bool enabled )
+	{
+		Volatile.Write( ref _enabled, enabled ? 1 : 0 );
+	}
 
 	/// <summary>
 	/// Engine installation that contains this editor tools assembly. Used for a
@@ -95,6 +103,7 @@ public static class EditorZhTranslator
 		{
 			_loadAttempted = false;
 			_entries = new Dictionary<string, string>( StringComparer.Ordinal );
+			_reverseEntries = new Dictionary<string, string>( StringComparer.Ordinal );
 			Missing.Clear();
 		}
 
@@ -153,7 +162,15 @@ public static class EditorZhTranslator
 					clean[pair.Key.TrimStart( '\uFEFF' )] = pair.Value;
 				}
 
+				var reverse = new Dictionary<string, string>( StringComparer.Ordinal );
+				foreach ( var pair in clean )
+				{
+					if ( !reverse.ContainsKey( pair.Value ) )
+						reverse[pair.Value] = pair.Key;
+				}
+
 				_entries = clean;
+				_reverseEntries = reverse;
 				Log.Info( $"EditorZh dictionary loaded: {clean.Count} entries from '{_dictionaryPath}'." );
 			}
 			catch ( Exception ex )
@@ -173,18 +190,10 @@ public static class EditorZhTranslator
 			return text;
 
 		EnsureLoaded();
-		var map = Volatile.Read( ref _entries );
+		var enabled = IsEnabled;
+		var map = enabled ? Volatile.Read( ref _entries ) : Volatile.Read( ref _reverseEntries );
 		if ( map.Count == 0 )
 			return text;
-
-		// Rich tooltips are small HTML fragments. Translate their text nodes
-		// individually so tags, style attributes and hex colors are untouched.
-		if ( text.IndexOf( '<' ) >= 0 && text.IndexOf( '>' ) >= 0 )
-		{
-			var markup = TranslateMarkup( text );
-			if ( !ReferenceEquals( markup, text ) )
-				return markup;
-		}
 
 		var start = 0;
 		while ( start < text.Length && char.IsWhiteSpace( text[start] ) )
@@ -198,38 +207,87 @@ public static class EditorZhTranslator
 			return text;
 
 		var core = end - start == text.Length ? text : text.Substring( start, end - start );
-		if ( map.TryGetValue( core, out var chinese ) )
-			return start == 0 && end == text.Length ? chinese : text.Substring( 0, start ) + chinese + text.Substring( end );
+		if ( map.TryGetValue( core, out var mapped ) )
+			return start == 0 && end == text.Length ? mapped : text.Substring( 0, start ) + mapped + text.Substring( end );
+
+		// If the whole rich tooltip isn't in the dictionary, translate its text
+		// nodes individually so tags, style attributes and hex colors stay intact.
+		if ( core.IndexOf( '<' ) >= 0 && core.IndexOf( '>' ) >= 0 )
+		{
+			var markup = TranslateMarkup( core );
+			if ( !ReferenceEquals( markup, core ) )
+				return text.Substring( 0, start ) + markup + text.Substring( end );
+		}
 
 		// Some widgets prefix their placeholder with a private-use icon glyph,
 		// for example "\u2315  Search". Keep the glyph and translate the word.
-		var firstAsciiLetter = -1;
-		for ( var i = 0; i < core.Length; i++ )
+		var prefixLength = -1;
+		if ( enabled )
 		{
-			if ( core[i] is >= 'A' and <= 'Z' or >= 'a' and <= 'z' )
+			for ( var i = 0; i < core.Length; i++ )
 			{
-				firstAsciiLetter = i;
-				break;
+				if ( core[i] is >= 'A' and <= 'Z' or >= 'a' and <= 'z' )
+				{
+					prefixLength = i;
+					break;
+				}
+			}
+		}
+		else
+		{
+			// Only strip a non-Chinese icon/symbol prefix on the reverse path.
+			// Allowing arbitrary prefixes would corrupt a Chinese sentence whenever
+			// one of its suffixes happens to be a dictionary value.
+			for ( var i = 1; i < core.Length; i++ )
+			{
+				if ( !hasCjk( core.Substring( 0, i ) ) && map.ContainsKey( core.Substring( i ) ) )
+				{
+					prefixLength = i;
+					break;
+				}
 			}
 		}
 
-		if ( firstAsciiLetter > 0 && map.TryGetValue( core.Substring( firstAsciiLetter ), out var wordTranslated ) )
-			return text.Substring( 0, start + firstAsciiLetter ) + wordTranslated + text.Substring( end );
+		if ( prefixLength > 0 && map.TryGetValue( core.Substring( prefixLength ), out var suffixMapped ) )
+			return text.Substring( 0, start + prefixLength ) + suffixMapped + text.Substring( end );
 
-		// The Scene Compiler tooltip appends a changing count, e.g. "Scene Compiler [3]".
-		const string sceneCompilerPrefix = "Scene Compiler [";
-		if ( core.StartsWith( sceneCompilerPrefix, StringComparison.Ordinal ) && core.EndsWith( "]", StringComparison.Ordinal ) )
+		if ( enabled )
 		{
-			var dynamicResult = "场景编译器 [" + core.Substring( sceneCompilerPrefix.Length );
-			return text.Substring( 0, start ) + dynamicResult + text.Substring( end );
+			// The Scene Compiler tooltip appends a changing count, e.g. "Scene Compiler [3]".
+			const string sceneCompilerPrefix = "Scene Compiler [";
+			if ( core.StartsWith( sceneCompilerPrefix, StringComparison.Ordinal ) && core.EndsWith( "]", StringComparison.Ordinal ) )
+			{
+				var dynamicResult = "场景编译器 [" + core.Substring( sceneCompilerPrefix.Length );
+				return text.Substring( 0, start ) + dynamicResult + text.Substring( end );
+			}
+
+			const string defaultValuePrefix = "Default Value: ";
+			if ( core.StartsWith( defaultValuePrefix, StringComparison.Ordinal ) )
+				return text.Substring( 0, start ) + "默认值：" + core.Substring( defaultValuePrefix.Length ) + text.Substring( end );
+
+			RecordMissing( core );
+			return text;
 		}
 
-		const string defaultValuePrefix = "Default Value: ";
-		if ( core.StartsWith( defaultValuePrefix, StringComparison.Ordinal ) )
-			return text.Substring( 0, start ) + "默认值：" + core.Substring( defaultValuePrefix.Length ) + text.Substring( end );
+		const string localizedSceneCompilerPrefix = "场景编译器 [";
+		if ( core.StartsWith( localizedSceneCompilerPrefix, StringComparison.Ordinal ) && core.EndsWith( "]", StringComparison.Ordinal ) )
+			return text.Substring( 0, start ) + "Scene Compiler [" + core.Substring( localizedSceneCompilerPrefix.Length ) + text.Substring( end );
 
-		RecordMissing( core );
+		const string localizedDefaultValuePrefix = "默认值：";
+		if ( core.StartsWith( localizedDefaultValuePrefix, StringComparison.Ordinal ) )
+			return text.Substring( 0, start ) + "Default Value: " + core.Substring( localizedDefaultValuePrefix.Length ) + text.Substring( end );
+
 		return text;
+	}
+
+	private static bool hasCjk( string text )
+	{
+		foreach ( var c in text )
+		{
+			if ( c is >= '\u4e00' and <= '\u9fff' )
+				return true;
+		}
+		return false;
 	}
 
 	private static string TranslateMarkup( string html )

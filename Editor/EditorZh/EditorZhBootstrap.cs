@@ -625,6 +625,21 @@ public static class EditorZhBootstrap
 		Log.Info( "Editor Chinese dictionary reloaded." );
 	}
 
+	[Menu( "Editor", "编辑器汉化/切换回英文", "translate" )]
+	public static void SwitchToEnglish()
+	{
+		if ( !EditorZhTranslator.IsEnabled )
+		{
+			Log.Info( "EditorZh is already in English mode." );
+			return;
+		}
+
+		EditorZhTranslator.SetEnabled( false );
+		SeenMenus.Clear();
+		_refreshFrames = 8;
+		Log.Info( "EditorZh switched back to English for this editor session. Reopen the editor to restore Chinese." );
+	}
+
 	[Menu( "Editor", "编辑器汉化/清除未翻译记录", "delete" )]
 	public static void ClearMissing()
 	{

@@ -2,16 +2,16 @@
 
 **s&box 编辑器简体中文语言包的实验性实现。** 它在编辑器进程内用 Harmony 拦截界面文本，按本地词典显示中文；不修改 `.sbproj` 或任何已有的 s&box 文件。
 
-当前公开版本：**0.1.0**。采用全局安装：把文件复制到 s&box 安装目录一次，之后用这个 s&box 打开任何项目都会自动显示中文，不需要逐项目配置。
+当前公开版本：**0.2.0**。采用全局安装：把文件复制到 s&box 安装目录一次，之后用这个 s&box 打开任何项目都会自动显示中文，不需要逐项目配置。
 
 已在 **s&box 26.12.18 / .NET 11** 上验证：安装后，没有本地语言文件的现有项目与全新项目都会自动加载并显示中文。
 
 ## 下载与安装
 
-请从 [Releases](https://github.com/Xiaojinagg/sbox-editor-zh/releases) 下载 **`sbox-editor-zh-0.1.0.zip`**。不要下载 GitHub 自动生成的 Source code 压缩包来安装，那个不包含可直接拖入的目录结构。
+请从 [Releases](https://github.com/Xiaojinagg/sbox-editor-zh/releases) 下载 **`sbox-editor-zh-0.2.0.zip`**。不要下载 GitHub 自动生成的 Source code 压缩包来安装，那个不包含可直接拖入的目录结构。
 
 1. 关闭 s&box 编辑器和 s&box 启动器。
-2. 把 `sbox-editor-zh-0.1.0.zip` 全部解压。
+2. 把 `sbox-editor-zh-0.2.0.zip` 全部解压。
 3. 打开解压后的文件夹，里面应有 `addons`、`editor-plugins` 两个文件夹，以及 `安装说明.txt`、`LICENSE`、`THIRD_PARTY_NOTICES.md`。
 4. 在 Steam 右键 s&box → **管理 → 浏览本地文件**，打开 s&box 根目录（包含 `sbox-dev.exe` 的那一层）。
 5. 同时选中 `addons` 和 `editor-plugins` 两个文件夹，拖进 s&box 根目录。
@@ -51,6 +51,7 @@
 项目编辑器顶部会出现 **编辑器汉化** 菜单：
 
 - **重新加载词库**：修改词典 JSON 后使用，不必重启编辑器；只改 JSON 不会自动重新加载。
+- **切换回英文**：只对当前编辑器会话生效，立即把已有界面和菜单恢复成英文，不需要卸载。重新打开编辑器后会自动恢复中文。
 - **输出未翻译文本**：把本次运行遇到但词典没有的字符串输出到日志，前缀为 `EditorZh [missing]`。
 - **清除未翻译记录**：清空 missing 列表。
 - **状态**：输出当前词典条目数、补丁方法和缺失数量。
@@ -135,4 +136,5 @@ Assets\ThirdParty\Harmony\             官方 Harmony 3.0.0-rc.11 net11.0 构建
 - 另建一个全新的 `game.minimal` 项目直接打开：编译 `success=True, errors=0`，日志从全局目录加载 356 条词典；启动界面文本扫描 100 个中文字段、0 个其他英文。
 - 元数据抽样：`ModelRenderer.Title` 返回“模型渲染器”，`Description` 返回“在世界中渲染模型。”，`Group` 返回“渲染”。
 - 词典大小：356 条。
+- 中英文切换：在中文界面执行“编辑器汉化 → 切换回英文”后，界面扫描中除了插件自己的“编辑器汉化”菜单名外，103 个原有界面字段全部恢复为英文，没有残留混合翻译；重新打开编辑器后默认恢复中文。
 - 仍保持英文的主要有 `60fps` 等帧率数值、`Ctrl`/`Shift`/`Alt` 键名、`CentralWidget` 等内部停靠名、项目/场景名、`Hammer` 专有名词和插件自己的日志。
