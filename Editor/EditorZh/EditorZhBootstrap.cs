@@ -550,9 +550,14 @@ public static class EditorZhBootstrap
 
 		try
 		{
-			menu.Title = EditorZhTranslator.Translate( menu.Title );
-			menu.ToolTip = EditorZhTranslator.Translate( menu.ToolTip );
-			SetNativeText( menu, "_menu", "setTitle", menu.Title );
+			// Keep the plugin's own control menu readable in both language modes.
+			var isOwnMenu = string.Equals( menu.Title, "编辑器汉化", StringComparison.Ordinal );
+			if ( !isOwnMenu )
+			{
+				menu.Title = EditorZhTranslator.Translate( menu.Title );
+				menu.ToolTip = EditorZhTranslator.Translate( menu.ToolTip );
+				SetNativeText( menu, "_menu", "setTitle", menu.Title );
+			}
 
 			var options = GetPrivateFieldValue( menu, "Options" ) as IEnumerable;
 			if ( options is not null )
@@ -562,10 +567,14 @@ public static class EditorZhBootstrap
 					if ( item is not Option option || !option.IsValid )
 						continue;
 
-					option.Text = EditorZhTranslator.Translate( option.Text );
-					option.ToolTip = EditorZhTranslator.Translate( option.ToolTip );
-					option.StatusTip = EditorZhTranslator.Translate( option.StatusTip );
-					SetNativeText( option, "_action", "setText", option.Text );
+					if ( !isOwnMenu )
+					{
+						option.Text = EditorZhTranslator.Translate( option.Text );
+						option.ToolTip = EditorZhTranslator.Translate( option.ToolTip );
+						option.StatusTip = EditorZhTranslator.Translate( option.StatusTip );
+						SetNativeText( option, "_action", "setText", option.Text );
+					}
+					UpdateToggleOption( option );
 				}
 			}
 
@@ -583,6 +592,19 @@ public static class EditorZhBootstrap
 		{
 			Log.Warning( $"Skipped menu '{menu.Title}': {ex.Message}" );
 		}
+	}
+
+	private static void UpdateToggleOption( Option option )
+	{
+		if ( option.Text is not ( "切换回英文" or "切换回中文" ) )
+			return;
+
+		var label = EditorZhTranslator.IsEnabled ? "切换回英文" : "切换回中文";
+		if ( option.Text == label )
+			return;
+
+		option.Text = label;
+		SetNativeText( option, "_action", "setText", label );
 	}
 
 	private static object GetPrivateFieldValue( object target, string fieldName )
@@ -626,18 +648,15 @@ public static class EditorZhBootstrap
 	}
 
 	[Menu( "Editor", "编辑器汉化/切换回英文", "translate" )]
-	public static void SwitchToEnglish()
+	public static void ToggleLanguage()
 	{
-		if ( !EditorZhTranslator.IsEnabled )
-		{
-			Log.Info( "EditorZh is already in English mode." );
-			return;
-		}
-
-		EditorZhTranslator.SetEnabled( false );
+		var enableChinese = !EditorZhTranslator.IsEnabled;
+		EditorZhTranslator.SetEnabled( enableChinese );
 		SeenMenus.Clear();
 		_refreshFrames = 8;
-		Log.Info( "EditorZh switched back to English for this editor session. Reopen the editor to restore Chinese." );
+		Log.Info( enableChinese
+			? "EditorZh switched back to Chinese."
+			: "EditorZh switched to English; the menu item is now 切换回中文." );
 	}
 
 	[Menu( "Editor", "编辑器汉化/清除未翻译记录", "delete" )]

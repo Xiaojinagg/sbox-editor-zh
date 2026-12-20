@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.5 - 2026-12-20
+
+- The single **编辑器汉化 → 切换回英文** menu item now toggles both ways.
+- After switching to English it relabels itself to **切换回中文**; clicking it again restores Chinese and the label returns to **切换回英文**.
+- Both directions immediately refresh existing editor widgets, menus, tooltips, and native Qt menu text for the current editor session.
+- Reopening the editor still defaults to Chinese with the label **切换回英文**.
+- Release package renamed to `sbox-editor-zh-0.2.5.zip`; installation remains drag-into-s&box-root only.
+
 ## 0.2.0 - 2026-12-20
 
 - Added the **编辑器汉化 → 切换回英文** menu action. It switches the current editor session back to English immediately, including already-created widgets, menus, and native Qt menu text, without uninstalling the package.
